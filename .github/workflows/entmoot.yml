@@ -28,7 +28,7 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 30 # the budget caps spend, this caps a hung provider
 
-        # Reading the repository and posting the comment is all the token is used for
+        # Reading the repository and posting the review is all the token is used for
         permissions:
             contents: read
             pull-requests: write

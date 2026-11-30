@@ -16,7 +16,7 @@ description: Finds concrete runtime defects, code that crashes, computes wrong r
 [...]
 ```
 
-Supported platforms are GitHub and Gitea, though any GitHub Actions compatible platform should work.
+The supported platform is GitHub.
 
 
 ## Quickstart
@@ -32,9 +32,11 @@ npx github:volsa/entmoot review
 
 ## GitHub Actions
 
-On a pull request, Entmoot posts its findings as one new comment per run. Add either `ENTMOOT_OPENROUTER_API_KEY`
-or `ENTMOOT_OPENAI_API_KEY` as a repository secret, which selects the provider. Everything else, including
-[the workflow](.github/workflows/entmoot.yml), is scaffolded by `npx github:volsa/entmoot init`.
+On a pull request, Entmoot posts one review per run, with each finding as an inline comment on the line it
+refers to. Findings without a location are listed in the review itself. Add either
+`ENTMOOT_OPENROUTER_API_KEY` or `ENTMOOT_OPENAI_API_KEY` as a repository secret, which selects the provider.
+Everything else, including [the workflow](.github/workflows/entmoot.yml), is scaffolded by
+`npx github:volsa/entmoot init`.
 
 > [!NOTE]
 > The `init` command does not exist yet. Until it does, copy the workflow file into your repository by hand.

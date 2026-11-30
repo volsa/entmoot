@@ -4,7 +4,7 @@
  */
 
 import { prepare } from "../core/agents/pi.js";
-import { postComment } from "../core/bindings/github.js";
+import { postReview } from "../core/bindings/github.js";
 import { resolveContext } from "../core/context.js";
 import { loadCredentials, verifyCredentials } from "../core/credentials.js";
 import { resolveDiff } from "../core/diff.js";
@@ -48,7 +48,8 @@ export async function runReview(): Promise<void> {
 
     // Publish to the pull request, loadCredentials having guaranteed the token
     if (context.origin.kind === "pull-request" && credentials.github !== undefined) {
-        await postComment(context.origin, credentials.github, reporter.formatComment(results, elapsed));
+        const review = reporter.formatReview(results, elapsed);
+        await postReview(context.origin, credentials.github, context.headSha, review);
     }
 
     // Fail the run when a skill never completed its review

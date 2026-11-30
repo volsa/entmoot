@@ -1,13 +1,14 @@
 /**
  * Renders review progress, diagnostics, and findings as log lines, and a finished run as a Markdown pull
- * request comment. Colors and spinners appear only when a terminal is attached so that CI logs stay plain.
+ * request review. Colors and spinners appear only when a terminal is attached so that CI logs stay plain.
  */
 
 import { relative } from "node:path";
 
 import { getModels } from "../core/agents/model.js";
 import type { AgentResult, AgentStats } from "../core/agents/pi.js";
-import type { Finding } from "../core/agents/tools/report-finding.js";
+import { type Finding, NO_LINE } from "../core/agents/tools/report-finding.js";
+import type { Review } from "../core/bindings/github.js";
 import type { Context } from "../core/context.js";
 import { PROVIDERS, type Provider } from "../core/credentials.js";
 import type { Diagnostic, Skill } from "../core/skills.js";
@@ -17,7 +18,7 @@ export type Reporter = {
     printChanges(): void;
     printSkills(skills: Skill[], skillRoot: string | undefined, diagnostics: Diagnostic[]): Progress;
     printFindings(results: AgentResult[], elapsedMs: number): void;
-    formatComment(results: AgentResult[], elapsedMs: number): string;
+    formatReview(results: AgentResult[], elapsedMs: number): Review;
 };
 
 export type Progress = {
@@ -121,25 +122,34 @@ export function createReporter(context: Context, provider: Provider): Reporter {
             }
         },
 
-        formatComment(results: AgentResult[], elapsedMs: number) {
+        formatReview(results: AgentResult[], elapsedMs: number) {
             const { findings, notes, headline } = summarize(results, elapsedMs);
 
             const base = `\`${context.mergeBaseSha.slice(0, 7)}\` (${origin.baseRef})`;
             const tip = `\`${context.headSha.slice(0, 7)}\` (${origin.headRef})`;
-            const colon = findings.length === 0 ? "" : ":";
 
-            // Blank lines separate the headline, the findings list, and the notes
-            const items = findings.map(
-                (finding) => `- **${finding.severity}** \`${location(finding)}\`: ${finding.message}`,
-            );
+            // Findings with a line become inline comments, the body lists those without
+            const comments = findings
+                .filter((finding) => finding.line !== NO_LINE)
+                .map((finding) => ({
+                    path: finding.file,
+                    line: finding.line,
+                    body: `**${finding.severity}**: ${finding.message}`,
+                }));
+            const items = findings
+                .filter((finding) => finding.line === NO_LINE)
+                .map((finding) => `- **${finding.severity}** \`${finding.file}\`: ${finding.message}`);
+
+            // Blank lines separate the headline, the listed findings, and the notes
             const remarks =
                 notes.length === 0 ? [] : [["Notes:", ...notes.map((note) => `- ${note}`)].join("\n")];
-
-            return [
-                `${headline} between ${base} and ${tip}${colon}`,
+            const body = [
+                `${headline} between ${base} and ${tip}`,
                 ...(items.length === 0 ? [] : [items.join("\n")]),
                 ...remarks,
             ].join("\n\n");
+
+            return { body, comments };
         },
     };
 }
@@ -166,6 +176,10 @@ function summarize(results: AgentResult[], elapsedMs: number): Summary {
 }
 
 function location(finding: Finding): string {
+    if (finding.line === NO_LINE) {
+        return finding.file;
+    }
+
     const column = finding.column === undefined ? "" : `:${finding.column}`;
     return `${finding.file}:${finding.line}${column}`;
 }

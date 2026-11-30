@@ -16,6 +16,7 @@ import {
 
 import type { Context } from "../context.js";
 import type { Credentials } from "../credentials.js";
+import { commentableRanges } from "../diff.js";
 import type { Skill } from "../skills.js";
 import { getModels, type Mode, type ModelChoice } from "./model.js";
 import { buildSystemPrompt, buildUserPrompt } from "./prompt.js";
@@ -94,7 +95,7 @@ async function runAgent(
 ): Promise<AgentResult> {
     // Create the agent's findings collection and reporting tool
     const findings: Finding[] = [];
-    const reportFinding = createReportFindingTool(findings);
+    const reportFinding = createReportFindingTool(findings, commentableRanges(diff));
 
     try {
         const model = modelRuntime.getModel(choice.provider, choice.model);

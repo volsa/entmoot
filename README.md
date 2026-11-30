@@ -33,7 +33,8 @@ npx github:volsa/entmoot review
 ## GitHub Actions
 
 On a pull request, Entmoot posts one review per run, with each finding as an inline comment on the line it
-refers to. Findings without a location are listed in the review itself. Add either
+refers to. Findings without a location are listed in the review itself. Before posting, a coordinator drops
+findings that repeat a comment already on the pull request or contain a secret. Add either
 `ENTMOOT_OPENROUTER_API_KEY` or `ENTMOOT_OPENAI_API_KEY` as a repository secret, which selects the provider.
 Everything else, including [the workflow](.github/workflows/entmoot.yml), is scaffolded by
 `npx github:volsa/entmoot init`.
@@ -73,6 +74,8 @@ flowchart LR
     end
 
     Filter --> orch
-    A1 & AN --> Merge[Merge]
-    Merge --> Report[Report]
+    A1 & AN --> Coordinator[Coordinator]
+    Discussion[Pull request discussion] --> Coordinator
+    Coordinator -.-> Removed[Duplicate or sensitive]
+    Coordinator --> Report[Report]
 ```

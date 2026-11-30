@@ -3,8 +3,8 @@
  * from one.
  */
 
-import { prepare } from "../core/agents/pi.js";
-import { postReview } from "../core/bindings/github.js";
+import { type Outcome, prepare } from "../core/agents/pi.js";
+import { fetchDiscussion, postReview } from "../core/bindings/github.js";
 import { resolveContext } from "../core/context.js";
 import { loadCredentials, verifyCredentials } from "../core/credentials.js";
 import { resolveDiff } from "../core/diff.js";
@@ -43,12 +43,19 @@ export async function runReview(): Promise<void> {
         }),
     );
 
+    // Let the coordinator drop duplicate and sensitive findings before any of them is printed or posted
+    let outcome: Outcome = { results, coordinatorCost: 0 };
+    if (context.origin.kind === "pull-request" && credentials.github !== undefined) {
+        const discussion = await fetchDiscussion(context.origin, credentials.github);
+        outcome = await runner.coordinate(results, discussion, context.root);
+    }
+
     const elapsed = Date.now() - started;
-    reporter.printFindings(results, elapsed);
+    reporter.printFindings(outcome, elapsed);
 
     // Publish to the pull request, loadCredentials having guaranteed the token
     if (context.origin.kind === "pull-request" && credentials.github !== undefined) {
-        const review = reporter.formatReview(results, elapsed);
+        const review = reporter.formatReview(outcome, elapsed);
         await postReview(context.origin, credentials.github, context.headSha, review);
     }
 

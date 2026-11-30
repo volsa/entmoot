@@ -6,7 +6,7 @@
 import { relative } from "node:path";
 
 import { getModels } from "../core/agents/model.js";
-import type { AgentResult, AgentStats } from "../core/agents/pi.js";
+import type { AgentStats, Outcome } from "../core/agents/pi.js";
 import { type Finding, NO_LINE } from "../core/agents/tools/report-finding.js";
 import type { Review } from "../core/bindings/github.js";
 import type { Context } from "../core/context.js";
@@ -17,8 +17,8 @@ export type Reporter = {
     printCredentials(): void;
     printChanges(): void;
     printSkills(skills: Skill[], skillRoot: string | undefined, diagnostics: Diagnostic[]): Progress;
-    printFindings(results: AgentResult[], elapsedMs: number): void;
-    formatReview(results: AgentResult[], elapsedMs: number): Review;
+    printFindings(outcome: Outcome, elapsedMs: number): void;
+    formatReview(outcome: Outcome, elapsedMs: number): Review;
 };
 
 export type Progress = {
@@ -34,7 +34,7 @@ type Row = {
 };
 
 type Summary = {
-    findings: Finding[];
+    findings: (Finding & { skill: string })[];
     notes: string[];
     headline: string;
 };
@@ -106,8 +106,8 @@ export function createReporter(context: Context, provider: Provider): Reporter {
             return animate(rows);
         },
 
-        printFindings(results: AgentResult[], elapsedMs: number) {
-            const { findings, notes, headline } = summarize(results, elapsedMs);
+        printFindings(outcome: Outcome, elapsedMs: number) {
+            const { findings, notes, headline } = summarize(outcome, elapsedMs);
 
             console.log(`\n${headline}${findings.length === 0 ? "" : ":"}`);
             for (const finding of findings) {
@@ -122,8 +122,8 @@ export function createReporter(context: Context, provider: Provider): Reporter {
             }
         },
 
-        formatReview(results: AgentResult[], elapsedMs: number) {
-            const { findings, notes, headline } = summarize(results, elapsedMs);
+        formatReview(outcome: Outcome, elapsedMs: number) {
+            const { findings, notes, headline } = summarize(outcome, elapsedMs);
 
             const base = `\`${context.mergeBaseSha.slice(0, 7)}\` (${origin.baseRef})`;
             const tip = `\`${context.headSha.slice(0, 7)}\` (${origin.headRef})`;
@@ -134,11 +134,14 @@ export function createReporter(context: Context, provider: Provider): Reporter {
                 .map((finding) => ({
                     path: finding.file,
                     line: finding.line,
-                    body: `**${finding.severity}**: ${finding.message}`,
+                    body: `**${finding.severity}**: ${finding.message}\n\n<sub>${finding.skill}</sub>`,
                 }));
             const items = findings
                 .filter((finding) => finding.line === NO_LINE)
-                .map((finding) => `- **${finding.severity}** \`${finding.file}\`: ${finding.message}`);
+                .map(
+                    ({ severity, file, message, skill }) =>
+                        `- **${severity}** \`${file}\`: ${message} <sub>${skill}</sub>`,
+                );
 
             // Blank lines separate the headline, the listed findings, and the notes
             const remarks =
@@ -154,21 +157,24 @@ export function createReporter(context: Context, provider: Provider): Reporter {
     };
 }
 
-function summarize(results: AgentResult[], elapsedMs: number): Summary {
+function summarize({ results, coordinatorCost, coordinatorNote }: Outcome, elapsedMs: number): Summary {
     const findings = results
-        .flatMap((result) => result.findings)
+        .flatMap((result) => result.findings.map((finding) => ({ ...finding, skill: result.skill.name })))
         .toSorted(
             (a, b) => a.severity.localeCompare(b.severity) || a.file.localeCompare(b.file) || a.line - b.line,
         );
     const failures = results.filter((result) => result.error !== undefined);
 
-    // Remarks about skills that failed or stopped early
+    // Remarks about skills that failed or stopped early, and about what the coordinator did
     const notes = results.flatMap((result) => [
         ...(result.error === undefined ? [] : [`${result.skill.name} failed: ${result.error}`]),
         ...(result.note === undefined ? [] : [`${result.skill.name} ${result.note}`]),
     ]);
+    if (coordinatorNote !== undefined) {
+        notes.push(`coordinator ${coordinatorNote}`);
+    }
 
-    const cost = results.reduce((sum, result) => sum + result.cost, 0);
+    const cost = results.reduce((sum, result) => sum + result.cost, coordinatorCost);
     const failed = failures.length === 0 ? "" : `, ${plural(failures.length, "skill")} failed`;
     const headline = `${plural(findings.length, "finding")} in ${duration(elapsedMs)} for $${cost.toFixed(2)}${failed}`;
 

@@ -4,7 +4,8 @@
  */
 
 import { type Outcome, prepare } from "../core/agents/pi.js";
-import { postReview } from "../core/bindings/github.js";
+import * as gitea from "../core/bindings/gitea.js";
+import * as github from "../core/bindings/github.js";
 import { resolveContext } from "../core/context.js";
 import { loadCredentials, verifyCredentials } from "../core/credentials.js";
 import { resolveDiff } from "../core/diff.js";
@@ -14,7 +15,7 @@ import { createReporter } from "./reporter.js";
 export async function runReview(): Promise<void> {
     const started = Date.now();
     const context = resolveContext();
-    const credentials = loadCredentials(context.origin.kind === "pull-request");
+    const credentials = loadCredentials(context.origin);
 
     const reporter = createReporter(context, credentials.provider);
     reporter.printCredentials();
@@ -53,9 +54,19 @@ export async function runReview(): Promise<void> {
     reporter.printFindings(outcome, elapsed);
 
     // Publish to the pull request, loadCredentials having guaranteed the token
-    if (context.origin.kind === "pull-request" && credentials.github !== undefined) {
+    if (context.origin.kind === "pull-request" && credentials.token !== undefined) {
         const review = reporter.formatReview(outcome, elapsed);
-        await postReview(context.origin, credentials.github, context.headSha, review);
+
+        switch (context.origin.host) {
+            case "github":
+                await github.postReview(context.origin, credentials.token, context.headSha, review);
+                break;
+            case "gitea":
+                await gitea.postReview(context.origin, credentials.token, context.headSha, review);
+                break;
+            default:
+                throw new Error(`unreachable: unknown forge ${context.origin.host satisfies never}`);
+        }
     }
 
     // Fail the run when a skill never completed its review

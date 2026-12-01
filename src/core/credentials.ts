@@ -5,12 +5,14 @@
 
 import { existsSync } from "node:fs";
 
+import type { Context, Host } from "./context.js";
+
 export type Provider = keyof typeof PROVIDERS;
 
 export type Credentials = {
     provider: Provider;
     apiKey: string;
-    github: string | undefined;
+    token: string | undefined; // posts the review, present on pull request runs only
 };
 
 type ProviderAuth = {
@@ -34,7 +36,13 @@ export const PROVIDERS = {
     },
 } as const satisfies Record<string, ProviderAuth>;
 
-export function loadCredentials(pullRequest: boolean): Credentials {
+// Environment variable holding each forge's token, named as that forge's own CI names it
+const FORGE_TOKENS = {
+    github: "GITHUB_TOKEN",
+    gitea: "GITEA_TOKEN",
+} as const satisfies Record<Host, string>;
+
+export function loadCredentials(origin: Context["origin"]): Credentials {
     // Load local environment defaults
     if (existsSync(".env")) {
         process.loadEnvFile(".env");
@@ -57,12 +65,18 @@ export function loadCredentials(pullRequest: boolean): Credentials {
         throw new Error(`found ${set} in the environment; set exactly one provider API key`);
     }
 
-    const github = process.env.GITHUB_TOKEN;
-    if (pullRequest && !github) {
-        throw new Error("missing GITHUB_TOKEN in the environment");
+    // Require the token of the forge that receives the review
+    if (origin.kind === "local") {
+        return { ...selected, token: undefined };
     }
 
-    return { ...selected, github };
+    const variable = FORGE_TOKENS[origin.host];
+    const token = process.env[variable];
+    if (!token) {
+        throw new Error(`missing ${variable} in the environment`);
+    }
+
+    return { ...selected, token };
 }
 
 export async function verifyCredentials(credentials: Credentials): Promise<void> {

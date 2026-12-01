@@ -8,7 +8,7 @@ import { relative } from "node:path";
 import { getModels } from "../core/agents/model.js";
 import type { AgentStats, Outcome } from "../core/agents/pi.js";
 import { type Finding, NO_LINE } from "../core/agents/tools/report-finding.js";
-import type { Review } from "../core/bindings/github.js";
+import type { Review } from "../core/bindings/review.js";
 import type { Context } from "../core/context.js";
 import { PROVIDERS, type Provider } from "../core/credentials.js";
 import type { Diagnostic, Skill } from "../core/skills.js";

@@ -38,7 +38,7 @@ export function resolveDiff(root: string, target: Target): string {
 export function commentableRanges(diff: string): Ranges {
     const ranges: Ranges = new Map();
 
-    // A forge accepts inline comments only on the lines a hunk shows, so collect those of each file
+    // GitHub accepts inline comments only on the lines a hunk shows, so collect those of each file
     for (const section of diff.split(/^diff --git /m)) {
         const path = /^\+\+\+ b\/(.*?)\t?$/m.exec(section)?.[1]; // absent for a deleted file
         const hunks = section.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm);

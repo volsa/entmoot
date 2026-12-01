@@ -16,7 +16,8 @@ description: Finds concrete runtime defects, code that crashes, computes wrong r
 [...]
 ```
 
-The supported platform is GitHub.
+Entmoot posts its review to GitHub pull requests from GitHub Actions, and to Gitea pull requests from a Jenkins
+multibranch pipeline.
 
 
 ## Quickstart
@@ -41,6 +42,45 @@ Everything else, including [the workflow](.github/workflows/entmoot.yml), is sca
 
 > [!NOTE]
 > The `init` command does not exist yet. Until it does, copy the workflow file into your repository by hand.
+
+
+## Jenkins
+
+In a multibranch pipeline that builds Gitea pull requests, Entmoot reads the pull request from the `CHANGE_*`
+variables that Jenkins sets, and posts one review as on GitHub. It expects
+- Node.js 22.19 or later on the agent.
+- A checkout of the pull request head, not of its merge with the target branch.
+- The target branch fetched as `origin/<target>`, with enough history to find the merge base.
+- `GITEA_TOKEN` of a dedicated bot account with the `write:repository` scope, next to a provider key. Gitea
+  submits the account's own pending review comments along with the review, so the account must not be a person,
+  nor a site administrator, who sees everyone's pending reviews.
+
+```groovy
+if (env.CHANGE_ID) {
+    node {
+        stage('Entmoot') {
+            checkout scm
+
+            withCredentials([
+                gitUsernamePassword(credentialsId: 'gitea-checkout'),
+                string(credentialsId: 'entmoot-gitea-token', variable: 'GITEA_TOKEN'),
+                string(credentialsId: 'entmoot-openai-key', variable: 'ENTMOOT_OPENAI_API_KEY')
+            ]) {
+                // A failed skill marks the stage unstable, findings never fail the build
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                    sh '''
+                        git fetch --no-tags origin "+refs/heads/$CHANGE_TARGET:refs/remotes/origin/$CHANGE_TARGET"
+                        if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+                            git fetch --no-tags --unshallow origin
+                        fi
+                        npx --yes github:volsa/entmoot#main review
+                    '''
+                }
+            }
+        }
+    }
+}
+```
 
 
 ## Safety

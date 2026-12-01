@@ -4,17 +4,7 @@
  */
 
 import type { PullRequestOrigin } from "../context.js";
-
-export type Review = {
-    body: string;
-    comments: ReviewComment[];
-};
-
-export type ReviewComment = {
-    path: string;
-    line: number; // in the new version of the file
-    body: string;
-};
+import type { Review } from "./review.js";
 
 export async function postReview(
     origin: PullRequestOrigin,
@@ -24,8 +14,7 @@ export async function postReview(
 ): Promise<void> {
     const comments = review.comments.map((comment) => ({ ...comment, side: "RIGHT" }));
 
-    const api = process.env.GITHUB_API_URL ?? "https://api.github.com";
-    const response = await fetch(`${api}/repos/${origin.repo}/pulls/${origin.number}/reviews`, {
+    const response = await fetch(`${origin.api}/repos/${origin.repo}/pulls/${origin.number}/reviews`, {
         method: "POST",
         headers: {
             authorization: `Bearer ${token}`,

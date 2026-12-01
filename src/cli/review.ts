@@ -4,7 +4,7 @@
  */
 
 import { type Outcome, prepare } from "../core/agents/pi.js";
-import { fetchDiscussion, postReview } from "../core/bindings/github.js";
+import { postReview } from "../core/bindings/github.js";
 import { resolveContext } from "../core/context.js";
 import { loadCredentials, verifyCredentials } from "../core/credentials.js";
 import { resolveDiff } from "../core/diff.js";
@@ -45,9 +45,8 @@ export async function runReview(): Promise<void> {
 
     // Let the coordinator drop duplicate and sensitive findings before any of them is printed or posted
     let outcome: Outcome = { results, coordinatorCost: 0 };
-    if (context.origin.kind === "pull-request" && credentials.github !== undefined) {
-        const discussion = await fetchDiscussion(context.origin, credentials.github);
-        outcome = await runner.coordinate(results, discussion, context.root);
+    if (context.origin.kind === "pull-request") {
+        outcome = await runner.coordinate(results, context.root);
     }
 
     const elapsed = Date.now() - started;

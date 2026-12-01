@@ -16,7 +16,6 @@ import {
     type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 
-import type { Discussion } from "../bindings/github.js";
 import type { Context } from "../context.js";
 import type { Credentials } from "../credentials.js";
 import { commentableRanges } from "../diff.js";
@@ -57,7 +56,7 @@ export type AgentRunner = {
         diff: string,
         onProgress: (stats: AgentStats) => void,
     ): Promise<AgentResult>;
-    coordinate(results: AgentResult[], discussion: Discussion, root: string): Promise<Outcome>;
+    coordinate(results: AgentResult[], root: string): Promise<Outcome>;
 };
 
 const READ_ONLY_TOOLS = ["read", "grep", "find", "ls"];
@@ -98,8 +97,7 @@ export async function prepare(credentials: Credentials): Promise<AgentRunner> {
     return {
         run: (skill, context, diff, onProgress) =>
             runAgent(modelRuntime, choices[skill.entmoot.mode], skill, context, diff, onProgress),
-        coordinate: (results, discussion, root) =>
-            coordinate(modelRuntime, choices.deep, root, results, discussion),
+        coordinate: (results, root) => coordinate(modelRuntime, choices.deep, root, results),
     };
 }
 
@@ -166,7 +164,6 @@ async function coordinate(
     choice: ModelChoice,
     root: string,
     results: AgentResult[],
-    discussion: Discussion,
 ): Promise<Outcome> {
     // Number the findings of all skills, the coordinator dropping them by number
     const reported = results.flatMap((result) =>
@@ -185,7 +182,7 @@ async function coordinate(
         const session = await openSession(modelRuntime, choice, root, systemPrompt, [], dropFinding);
 
         try {
-            await session.prompt(buildCoordinatorUserPrompt(numbered, discussion));
+            await session.prompt(buildCoordinatorUserPrompt(numbered));
 
             const error = failure(session);
             if (error !== undefined) {
